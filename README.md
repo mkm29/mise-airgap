@@ -8,13 +8,39 @@ The bundle contains the installed tools, the mise binary, the lockfile, an
 offline mise configuration and the installer. Everything is checksummed and
 installs with `mise install --locked` under `MISE_OFFLINE=1`.
 
-```text
- connected Mac (arm64)                      air gap                RHEL 9 (x86_64, offline)
- ─────────────────────                      ───────                ────────────────────────
- mise lock ──► UBI 9 amd64 container ──► oras push ──► .oci.tar ──► install-bundle.sh
-               mise install --locked       (OCI layout)  (or an      ├─ system: /opt/mise (root)
-               offline reinstall check                    internal   └─ --user: ~/.local/share/mise
-                                                          registry)
+```mermaid
+flowchart LR
+    subgraph MAC["Connected Mac (arm64)"]
+        A["mise lock"] --> B["UBI 9 amd64 container<br/>mise install --locked<br/>offline reinstall check"]
+        B --> C["oras push<br/>(OCI layout)"]
+    end
+
+    subgraph GAP["Air gap"]
+        D[".oci.tar file<br/>+ .sha256"]
+        E["Internal registry<br/>(optional)"]
+    end
+
+    subgraph RHEL["RHEL 9 (x86_64, offline)"]
+        F["install-bundle.sh"]
+        F --> G["System: /opt/mise<br/>(root)"]
+        F --> H["--user: ~/.local/share/mise<br/>(no root)"]
+    end
+
+    C --> D
+    D -.->|"build-bundle.sh -P"| E
+    D -->|"--layout"| F
+    E -.->|"--ref"| F
+
+    classDef build fill:#1565c0,stroke:#0d47a1,stroke-width:2px,color:#fff
+    classDef carry fill:#e65100,stroke:#bf360c,stroke-width:2px,color:#fff
+    classDef install fill:#2e7d32,stroke:#1b5e20,stroke-width:2px,color:#fff
+    class A,B,C build
+    class D,E carry
+    class F,G,H install
+
+    style MAC fill:#e3f2fd,stroke:#0d47a1,stroke-width:2px,color:#0d47a1
+    style GAP fill:#fff3e0,stroke:#bf360c,stroke-width:2px,stroke-dasharray:6 4,color:#bf360c
+    style RHEL fill:#e8f5e9,stroke:#1b5e20,stroke-width:2px,color:#1b5e20
 ```
 
 ## Files
@@ -45,7 +71,7 @@ installs with `mise install --locked` under `MISE_OFFLINE=1`.
 - `bash`, `tar`, `gzip`, `sha256sum`
 - `oras` for `--layout` or `--ref`. Without it, pull the artifact on another
   internal machine and use `--dir`.
-- Root for the system install. Not needed with `--user`.
+- Root for the system install. `--user` does not need it.
 
 ## Quick start
 
@@ -245,7 +271,7 @@ In both modes the installer:
 5. Checks `mise --version`. With `--project`, it also copies `mise.toml` and
    `mise.lock` into the project and runs `mise lock --check`,
    `mise install --locked`, `mise reshim` and `mise ls --current`, all offline.
-6. In system mode with `--owner`, chowns the data and cache dirs **last**, so
+6. In system mode with `--owner`, chowns the data and cache dirs last, so
    nothing that root's mise commands created stays root-owned.
 
 Each user runs `mise trust` once in the project directory.
@@ -258,7 +284,7 @@ push, `build-bundle.sh` prints these commands with the real reference filled in.
 
 ```sh
 oras login registry.example.com     # if it needs credentials, as the user who installs
-./install-bundle.sh --ref registry.example.com/team/mise-bundle@sha256:<digest> --project /path/to/project
+./install-bundle.sh --ref registry.example.com/team/mise-bundle@sha256:<digest> --project <PROJECT_DIR>
 ```
 
 - `--ref` takes `host/repo:TAG` or `host/repo@sha256:DIGEST`. Prefer the
@@ -271,11 +297,17 @@ oras login registry.example.com     # if it needs credentials, as the user who i
 - `REGISTRY_PLAIN_HTTP=1`, `REGISTRY_INSECURE=1` and `REGISTRY_CA_FILE` work as
   they do for the build.
 
+`<PROJECT_DIR>` is a directory on the target that should use these tools,
+for example a repo checkout. It receives the bundle's `mise.toml` and
+`mise.lock`, and the install is checked there offline. `--project` is
+optional; without it, users need their own matching `mise.toml` and
+`mise.lock`, because the offline config lists no tools.
+
 No `install-bundle.sh` on the target yet? It is inside the artifact:
 
 ```sh
 oras pull registry.example.com/team/mise-bundle@sha256:<digest> -o mise-bundle && cd mise-bundle
-bash install-bundle.sh --dir . --project /path/to/project
+bash install-bundle.sh --dir . --project <PROJECT_DIR>
 ```
 
 Use `bash install-bundle.sh` here: `oras pull` does not keep the execute bit.

@@ -727,10 +727,14 @@ ${PUSHED_REF:+  registry:    $PUSHED_REF${EXTRA_TAGS:+ (also tagged $EXTRA_TAGS)
 }
 Install on the target (RHEL 9, as root; add --user for a rootless install).
 Copy install-bundle.sh along with the bundle, or pull it from the registry.
+<PROJECT_DIR>: a directory on the target whose work should use these tools,
+  e.g. a repo checkout (/srv/repos/myapp). It gets the bundle's mise.toml and
+  mise.lock, and the install is checked there offline. Optional: leave out
+  --project and users bring a matching mise.toml + mise.lock themselves.
 
 A) From the tarball (fully offline):
   sha256sum -c $tar_name.sha256
-  ./install-bundle.sh --layout $tar_name:$TAG --project /path/to/project
+  ./install-bundle.sh --layout $tar_name:$TAG --project <PROJECT_DIR>
 EOF
   print_registry_steps
 }
@@ -752,11 +756,11 @@ print_registry_steps() {
 
 ${label}From the registry it was pushed to (the target must reach $host):
   oras login ${of}$host            # if it needs credentials; same user as below
-  ${env}./install-bundle.sh --ref $ref --project /path/to/project
+  ${env}./install-bundle.sh --ref $ref --project <PROJECT_DIR>
   (same artifact by tag: $pull_ref)
   No install-bundle.sh on the target yet? It is inside the artifact:
   oras pull ${of}$ref -o mise-bundle && cd mise-bundle
-  bash install-bundle.sh --dir . --project /path/to/project   # oras pull drops the exec bit
+  bash install-bundle.sh --dir . --project <PROJECT_DIR>   # oras pull drops the exec bit
 EOF
   else
     tar_name="$(basename "$LAYOUT_TAR")"
@@ -766,7 +770,7 @@ ${label}From a registry (internal mirror, or a remote one the target can reach):
   ./build-bundle.sh -P $tar_name -r registry.example.com/team/mise-bundle
   then on the target:
   oras login registry.example.com   # if it needs credentials
-  ./install-bundle.sh --ref registry.example.com/team/mise-bundle:$TAG --project /path/to/project
+  ./install-bundle.sh --ref registry.example.com/team/mise-bundle:$TAG --project <PROJECT_DIR>
   (or pin the digest printed by the push: --ref registry.example.com/team/mise-bundle@sha256:...)
 EOF
   fi
@@ -795,6 +799,7 @@ main() {
     registry_login
     push_existing_bundle
     printf '\nInstall on the target (RHEL 9, as root; add --user for a rootless install).\n' >&2
+    printf '<PROJECT_DIR>: directory on the target that should use these tools (e.g. a repo\n  checkout); gets mise.toml + mise.lock. Optional.\n' >&2
     print_registry_steps ""
     return 0
   fi

@@ -1,6 +1,5 @@
-# Build output from build-bundle.sh (dist/, dist-nocache/, dist-old/, any -o dist-*)
 /dist/
 /dist-*/
-
-# Local agent tooling state (ruflo / claude-flow hooks)
 /.claude-flow/
+.serena/
+.swarm/

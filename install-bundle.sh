@@ -11,7 +11,10 @@
 #
 # Source of the bundle (pick one):
 #   --layout PATH:TAG   OCI image layout dir or .tar made by build-bundle.sh
-#   --ref    REF:TAG    OCI artifact in a (internal) registry
+#   --ref    REF        OCI artifact in a registry: host/repo:TAG or
+#                       host/repo@sha256:DIGEST (pin the digest build-bundle.sh
+#                       printed). Credentials come from `oras login HOST`,
+#                       run as the same user that runs this script.
 #   --dir    DIR        files already pulled (e.g. `oras pull ... -o DIR`)
 #
 # Options
@@ -23,6 +26,11 @@
 #                       deletes the old /opt dirs; --user moves existing dirs
 #                       and files aside to <name>.bak.<time> (never deletes).
 #   -h, --help
+#
+# Registry settings for --ref (environment)
+#   REGISTRY_PLAIN_HTTP=1  use http:// (e.g. a local test registry)
+#   REGISTRY_INSECURE=1    skip TLS certificate verification
+#   REGISTRY_CA_FILE       CA bundle for a registry with a private CA
 #
 # Requires: bash, tar, gzip, sha256sum; oras for --layout/--ref.
 
@@ -164,13 +172,22 @@ fetch_from_layout() {
 }
 
 fetch_from_ref() {
-  local got
+  local got manifest host="${SRC%%/*}"
+  local -a flags=()
   have oras || die "oras is required for --ref"
+  [[ "${REGISTRY_PLAIN_HTTP:-0}" == 1 ]] && flags+=(--plain-http)
+  [[ "${REGISTRY_INSECURE:-0}" == 1 ]] && flags+=(--insecure)
+  if [[ -n "${REGISTRY_CA_FILE:-}" ]]; then
+    [[ -r "$REGISTRY_CA_FILE" ]] || die "REGISTRY_CA_FILE not readable: $REGISTRY_CA_FILE"
+    flags+=(--ca-file "$REGISTRY_CA_FILE")
+  fi
   log "checking artifact type of $SRC"
-  got="$(oras manifest fetch "$SRC" | grep -o '"artifactType": *"[^"]*"' | head -1 | cut -d'"' -f4 || true)"
+  manifest="$(oras manifest fetch ${flags[@]+"${flags[@]}"} "$SRC")" \
+    || die "cannot fetch $SRC. Check the reference and network access; if the registry needs credentials, run 'oras login $host' as $(id -un) first"
+  got="$(printf '%s' "$manifest" | grep -o '"artifactType": *"[^"]*"' | head -1 | cut -d'"' -f4 || true)"
   [[ "$got" == "$ARTIFACT_TYPE" ]] || die "unexpected artifact type '$got' (want $ARTIFACT_TYPE)"
   log "oras pull $SRC"
-  oras pull "$SRC" -o "$WORK"
+  oras pull ${flags[@]+"${flags[@]}"} "$SRC" -o "$WORK"
 }
 
 fetch_from_dir() {

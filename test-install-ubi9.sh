@@ -58,7 +58,7 @@ oras pull --oci-layout "$LAYOUT_TAR:$TAG" -o /tmp/pulled >/dev/null 2>&1 && cp /
 
 step "tools in a login shell (profile.d sets MISE_* + shims)"
 su - tester -c 'bash -lc "cd /srv/proj && mise trust -q && env | grep ^MISE_ | sort &&
-  node --version && python3 --version && go version && terraform version | head -1 &&
+  node --version && python3 --version && go version && tofu version | head -1 &&
   jq --version && kubectl version --client 2>/dev/null | head -1 &&
   python3 -c \"import ssl, sqlite3; print(\\\"python ssl+sqlite ok\\\")\""'
 

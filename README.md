@@ -103,8 +103,9 @@ What the build does:
 5. Packs `opt/mise`, `opt/mise-cache` (unless `-n`) and `usr/local/bin/mise`
    into `mise-bundle.tar.gz`, and writes `bundle.env`, `BUNDLE-INFO.txt` and
    `SHA256SUMS`.
-6. `oras push --oci-layout` into `dist/oci-layout`, then writes
-   `dist/mise-bundle-<tag>.oci.tar` and its `.sha256`.
+6. `oras push --oci-layout` into a per-run temporary layout, then writes
+   `dist/mise-bundle-<tag>.oci.tar` (holding exactly this one artifact), its
+   `.sha256` and `manifest-<tag>.json`.
 7. With `-r`: pushes the artifact to the registry, checks the digest and adds
    any `-T` tags.
 
@@ -219,7 +220,7 @@ Pick one of these:
 ## Installing
 
 ```
-install-bundle.sh (--layout PATH:TAG | --ref REF:TAG | --dir DIR)
+install-bundle.sh (--layout PATH:TAG | --ref REF | --dir DIR)
                   [--user] [--project DIR] [--owner USER:GROUP]
                   [--no-profile] [--force]
 ```
@@ -248,6 +249,36 @@ In both modes the installer:
    nothing that root's mise commands created stays root-owned.
 
 Each user runs `mise trust` once in the project directory.
+
+### Installing from a registry
+
+When the target can reach a registry (an internal mirror, or a remote one such
+as `registry.example.com/team/mise-bundle`), install straight from it. After a
+push, `build-bundle.sh` prints these commands with the real reference filled in.
+
+```sh
+oras login registry.example.com     # if it needs credentials, as the user who installs
+./install-bundle.sh --ref registry.example.com/team/mise-bundle@sha256:<digest> --project /path/to/project
+```
+
+- `--ref` takes `host/repo:TAG` or `host/repo@sha256:DIGEST`. Prefer the
+  digest, which is printed after a push: someone can move a tag, but not a
+  digest.
+- The installer checks the artifact type before pulling and `SHA256SUMS` after.
+- Credentials come from `oras login`, run as the same user as the installer
+  (root, or yourself with `--user`). Without them, `--ref` fails with a hint to
+  log in.
+- `REGISTRY_PLAIN_HTTP=1`, `REGISTRY_INSECURE=1` and `REGISTRY_CA_FILE` work as
+  they do for the build.
+
+No `install-bundle.sh` on the target yet? It is inside the artifact:
+
+```sh
+oras pull registry.example.com/team/mise-bundle@sha256:<digest> -o mise-bundle && cd mise-bundle
+bash install-bundle.sh --dir . --project /path/to/project
+```
+
+Use `bash install-bundle.sh` here: `oras pull` does not keep the execute bit.
 
 ### Shells
 

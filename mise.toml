@@ -21,7 +21,7 @@ min_version = "2026.12.0"
 node      = "22"
 go        = "1.27"
 python    = "3.13"          # precompiled python-build-standalone (relocatable)
-terraform = "1.13"          # aqua: hashicorp/terraform
+opentofu  = "1.13.11"       # aqua: opentofu/opentofu
 jq        = "1.8"           # aqua: jqlang/jq
 "aqua:kubernetes/kubectl" = "1.34"
 

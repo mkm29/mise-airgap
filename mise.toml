@@ -1,0 +1,61 @@
+# mise.toml: project config for air-gapped use (copy in + lockfile)
+#
+# Workflow
+#   Connected Mac:
+#     ./build-bundle.sh -p .        # mise lock + linux/amd64 install in a UBI 9 container
+#                                   # -> OCI artifact (oras) in ./dist
+#     git add mise.toml mise.lock
+#   Air-gapped RHEL 9 target:
+#     sudo ./install-bundle.sh --layout mise-bundle.oci.tar:<tag> --project /path/to/project
+
+min_version = "2026.12.0"
+
+# ---------------------------------------------------------------------------
+# Tools
+# Prefix versions are fine: mise.lock pins the exact version, URL and checksum.
+# Use only backends whose installs can be moved and which record URLs in the
+# lockfile (core node/go/python-precompiled, aqua, github). Avoid asdf/vfox
+# plugins: their scripts reach the network directly and ignore url_replacements.
+# ---------------------------------------------------------------------------
+[tools]
+node      = "22"
+go        = "1.27"
+python    = "3.13"          # precompiled python-build-standalone (relocatable)
+terraform = "1.13"          # aqua: hashicorp/terraform
+jq        = "1.8"           # aqua: jqlang/jq
+"aqua:kubernetes/kubectl" = "1.34"
+
+# ---------------------------------------------------------------------------
+# Settings
+# Settings in a project mise.toml apply to everyone using it. Global-only
+# settings (offline, paranoid, self_update.*) belong in target-config.toml.
+# ---------------------------------------------------------------------------
+[settings]
+# Lockfile: create, read and update mise.lock; lock the platforms we ship to
+lockfile           = true
+lockfile_platforms = ["linux-x64", "macos-arm64"]
+
+# Locked mode is NOT set here: in a project file it also applies to every
+# developer's global tools (anything in ~/.config/mise not in this lockfile
+# fails to resolve, and their shims break). Instead:
+#   - build-bundle.sh runs `mise install --locked` explicitly
+#   - the target turns it on everywhere via /etc/mise/config.toml
+# When locked mode IS on, require a checksum for every download:
+locked_require_checksum = true
+
+# Only backends that behave offline. Anything else fails to resolve.
+enable_backends = ["core", "aqua", "github"]
+
+# Registries: use only the copies built into the mise binary
+registry_floating   = false
+aqua.baked_registry = true
+
+# Python: precompiled builds only (relocatable). Never compile from source,
+# because compiled builds embed absolute paths and the build host's libs.
+python.compile = false
+
+# Ruby/Erlang would compile from source on Linux; keep them out of [tools]
+# unless you build them on a RHEL 9 host at the final install path.
+
+# Get version lists straight from the source when connected (no mise-versions)
+use_versions_host = false

@@ -1,0 +1,34 @@
+# target-config.toml: system config for the AIR-GAPPED RHEL 9 machine
+#
+# Install as /etc/mise/config.toml (system scope) on the target only.
+# Do NOT put this on the connected Mac: offline = true blocks the downloads
+# you need there.
+#
+# Matching environment (e.g. /etc/profile.d/mise.sh):
+#   export MISE_DATA_DIR=/opt/mise          # SAME absolute path used when building the installs
+#   export MISE_CACHE_DIR=/opt/mise/cache
+#   export MISE_OFFLINE=1                   # belt and braces; same as offline below
+#   eval "$(/usr/local/bin/mise activate bash)"
+
+[settings]
+# Block every HTTP request. mise uses only installed tools and cached data.
+offline = true
+
+# Never try to install on demand (shims, exec, tasks, command-not-found)
+auto_install = false
+
+# No self-update; mise is upgraded by copying a new binary in
+self_update.auto       = false
+disable_update_warning = true
+
+# Locked everywhere: global, project and system configs
+locked                  = true
+locked_require_checksum = true
+locked_scopes           = ["global", "project", "system"]
+
+# Provenance checks call the GitHub API, which the target cannot reach.
+# Checksums from mise.lock are still checked.
+provenance_api_failures_fatal = false
+
+# Pre-built tool versions shared read-only by everyone (optional)
+# shared_install_dirs = ["/opt/mise-shared/installs"]
